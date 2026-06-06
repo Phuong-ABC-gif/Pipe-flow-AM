@@ -85,6 +85,15 @@ with st.sidebar:
 
     L = st.number_input("Chiều dài đường ống (m)", value=50.0, step=1.0, min_value=0.1)
 
+    st.divider()
+    st.subheader("📐 Cao độ")
+    dZ = st.number_input(
+        "Chênh lệch cao độ Δz (m)",
+        value=0.0, step=0.5,
+        help="Δz = z_ra − z_vào. Dương (+) = dòng chảy lên cao, Âm (−) = dòng chảy xuống thấp."
+    )
+    st.caption("ΔP_cao độ = ρ·g·Δz (chất lỏng) | bỏ qua cho khí áp thấp")
+
     rough_key = st.selectbox("Độ nhám vật liệu", list(ROUGHNESS.keys()))
     if ROUGHNESS[rough_key] is None:
         eps_mm = st.number_input("Độ nhám ε (mm)", value=0.046, step=0.001, format="%.4f")
@@ -113,10 +122,12 @@ with tab_liq:
         mu_dyn = nu * 1e-6 * rho
         Re = rho * v * D / mu_dyn
         f = friction_factor(Re, eps_D)
-        dP_f = f * (L / D) * 0.5 * rho * v ** 2
+        dP_f   = f * (L / D) * 0.5 * rho * v ** 2
         dP_loc = Ksum * 0.5 * rho * v ** 2
-        dP_total = dP_f + dP_loc
-        m_col = dP_total / (rho * 9.81)
+        dP_elev = rho * 9.81 * dZ          # dương = bơm phải thắng trọng lực
+        dP_total = dP_f + dP_loc + dP_elev
+        m_col_fric = (dP_f + dP_loc) / (rho * 9.81)
+        m_col_total = dP_total / (rho * 9.81)
 
         st.divider()
         st.markdown("### 📊 Kết quả")
@@ -125,14 +136,21 @@ with tab_liq:
         r2.metric("Reynolds", f"{Re:,.0f}")
         r3.metric("Chế độ dòng", regime_label(Re))
 
+        st.markdown("**Phân tích tổn thất áp suất**")
         r4, r5, r6 = st.columns(3)
-        r4.metric("Tổn thất ma sát", f"{dP_f/1000:.3f} kPa")
-        r5.metric("Tổn thất cục bộ", f"{dP_loc/1000:.3f} kPa")
-        r6.metric("Tổng tổn thất", f"{dP_total/1000:.3f} kPa")
+        r4.metric("Tổn thất ma sát", f"{dP_f/1000:.3f} kPa",
+                  f"{dP_f/(rho*9.81):.3f} m")
+        r5.metric("Tổn thất cục bộ", f"{dP_loc/1000:.3f} kPa",
+                  f"{dP_loc/(rho*9.81):.3f} m")
+        elev_sign = "▲ Lên cao" if dZ > 0 else ("▼ Xuống thấp" if dZ < 0 else "─ Ngang bằng")
+        r6.metric(f"Cao độ ({elev_sign})", f"{dP_elev/1000:.3f} kPa",
+                  f"Δz = {dZ:+.2f} m")
 
-        r7, r8 = st.columns(2)
-        r7.metric("Tổng tổn thất (mH₂O)", f"{m_col:.3f} m")
-        r8.metric("Hệ số ma sát f", f"{f:.5f}")
+        st.markdown("**Tổng cộng (ma sát + cục bộ + cao độ)**")
+        t1, t2, t3 = st.columns(3)
+        t1.metric("Tổng ΔP", f"{dP_total/1000:.3f} kPa")
+        t2.metric("Tổng (m cột lỏng)", f"{m_col_total:.3f} m")
+        t3.metric("Hệ số ma sát f", f"{f:.5f}")
 
         if v > 3:
             st.warning(f"⚠️ Vận tốc {v:.2f} m/s vượt khuyến nghị < 3 m/s cho chất lỏng.")
@@ -140,11 +158,13 @@ with tab_liq:
         with st.expander("📋 Chi tiết tính toán"):
             st.write(f"- ID = {id_mm:.2f} mm | D = {D*1000:.2f} mm")
             st.write(f"- Diện tích tiết diện A = {A*1e4:.4f} cm²")
-            st.write(f"- Lưu lượng thực = {Q_m3h/3600:.6f} m³/s")
+            st.write(f"- Lưu lượng = {Q_m3h/3600:.6f} m³/s")
             st.write(f"- Độ nhám tương đối ε/D = {eps_D:.6f}")
             st.write(f"- Hệ số ma sát Darcy f = {f:.6f}")
-            st.write(f"- Tổn thất ma sát: f × (L/D) × ρv²/2 = {dP_f:.2f} Pa")
-            st.write(f"- Tổn thất cục bộ: Σξ × ρv²/2 = {dP_loc:.2f} Pa")
+            st.write(f"- ΔP ma sát = f·(L/D)·ρv²/2 = {dP_f:.2f} Pa = {dP_f/(rho*9.81):.3f} m")
+            st.write(f"- ΔP cục bộ = Σξ·ρv²/2 = {dP_loc:.2f} Pa = {dP_loc/(rho*9.81):.3f} m")
+            st.write(f"- ΔP cao độ = ρ·g·Δz = {rho:.1f}×9.81×{dZ} = {dP_elev:.2f} Pa = {dZ:+.3f} m")
+            st.write(f"- **Tổng ΔP = {dP_total:.2f} Pa = {dP_total/1000:.3f} kPa = {m_col_total:.3f} m cột lỏng**")
 
 # ── Gas ───────────────────────────────────────────────────────────────────────
 with tab_gas:
@@ -201,6 +221,10 @@ with tab_gas:
         r10.metric("Tổng tổn thất (bar)", f"{dP_total/1e5:.5f} bar")
         r11.metric("% so với P tuyệt đối", f"{dP_pct:.2f} %")
 
+        if dZ != 0:
+            st.info(f"ℹ️ Cao độ Δz = {dZ:+.2f} m — tổn thất cao độ cho khí ({rho_g:.3f} kg/m³) "
+                    f"= {rho_g*9.81*dZ:.2f} Pa ≈ không đáng kể, bỏ qua trong kết quả.")
+
         if dP_pct > 10:
             st.error(
                 f"⛔ Tổn thất {dP_pct:.1f}% > 10% áp suất tuyệt đối — kết quả chỉ gần đúng. "
@@ -226,5 +250,6 @@ st.caption(
     "Công thức: Darcy-Weisbach (ΔP = f·L/D·ρv²/2) | "
     "Hệ số f: Colebrook-White (lặp) | "
     "Chuyển tiếp Re 2300–4000: nội suy tuyến tính | "
-    "Khí: quy đổi từ Nm³/h theo nhiệt độ & áp suất thực tế (khí lý tưởng)"
+    "Cao độ: ΔP_z = ρ·g·Δz (chỉ áp dụng chất lỏng) | "
+    "Khí: quy đổi từ Nm³/h theo T & P thực tế (khí lý tưởng)"
 )
