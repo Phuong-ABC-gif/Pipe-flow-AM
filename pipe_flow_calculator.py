@@ -114,7 +114,6 @@ with tab_liq:
     rho = c2.number_input("Khối lượng riêng ρ (kg/m³)", value=1000.0, step=1.0, key="rho_liq")
     nu = c3.number_input("Độ nhớt động học ν (mm²/s)", value=1.0, step=0.01, min_value=0.001, key="nu_liq")
 
-    st.markdown("**Co cục bộ — nhập số lượng từng loại**")
     FITTINGS = {
         "Co 90° (elbow tiêu chuẩn)":      0.9,
         "Co 90° long radius":              0.6,
@@ -135,17 +134,17 @@ with tab_liq:
         "Thu hẹp đột ngột (sudden contraction)": 0.5,
         "Mở rộng đột ngột (sudden expansion)":  1.0,
     }
-    fit_cols = st.columns(3)
     fit_qty = {}
-    for i, (name, k) in enumerate(FITTINGS.items()):
-        col = fit_cols[i % 3]
-        fit_qty[name] = col.number_input(
-            f"{name} (ξ={k})", value=0, min_value=0, step=1,
-            key=f"fit_liq_{i}"
-        )
-    Ksum = sum(FITTINGS[n] * q for n, q in fit_qty.items())
-    ksum_extra = st.number_input("Σξ bổ sung (nhập tay nếu có fitting khác)", value=0.0, step=0.1, key="kextra_liq")
-    Ksum += ksum_extra
+    with st.expander("🔩 Co cục bộ — bấm để nhập số lượng fitting", expanded=False):
+        fit_cols = st.columns(3)
+        for i, (name, k) in enumerate(FITTINGS.items()):
+            col = fit_cols[i % 3]
+            fit_qty[name] = col.number_input(
+                f"{name} (ξ={k})", value=0, min_value=0, step=1,
+                key=f"fit_liq_{i}"
+            )
+        ksum_extra = st.number_input("Σξ bổ sung (fitting khác)", value=0.0, step=0.1, key="kextra_liq")
+    Ksum = sum(FITTINGS[n] * q for n, q in fit_qty.items()) + ksum_extra
     st.info(f"**Tổng Σξ = {Ksum:.2f}**")
 
     if st.button("▶ Tính toán", key="calc_liq", use_container_width=True, type="primary"):
@@ -214,18 +213,17 @@ with tab_gas:
     mu_uPas = g2.number_input("Độ nhớt động lực μ (μPa·s)", value=18.5, step=0.1,
                                help="Không khí 25°C ≈ 18.5 μPa·s")
 
-    st.markdown("**Co cục bộ — nhập số lượng từng loại**")
-    fit_cols_g = st.columns(3)
     fit_qty_g = {}
-    for i, (name, k) in enumerate(FITTINGS.items()):
-        col = fit_cols_g[i % 3]
-        fit_qty_g[name] = col.number_input(
-            f"{name} (ξ={k})", value=0, min_value=0, step=1,
-            key=f"fit_gas_{i}"
-        )
-    Ksum_g = sum(FITTINGS[n] * q for n, q in fit_qty_g.items())
-    ksum_extra_g = st.number_input("Σξ bổ sung (nhập tay nếu có fitting khác)", value=0.0, step=0.1, key="kextra_gas")
-    Ksum_g += ksum_extra_g
+    with st.expander("🔩 Co cục bộ — bấm để nhập số lượng fitting", expanded=False):
+        fit_cols_g = st.columns(3)
+        for i, (name, k) in enumerate(FITTINGS.items()):
+            col = fit_cols_g[i % 3]
+            fit_qty_g[name] = col.number_input(
+                f"{name} (ξ={k})", value=0, min_value=0, step=1,
+                key=f"fit_gas_{i}"
+            )
+        ksum_extra_g = st.number_input("Σξ bổ sung (fitting khác)", value=0.0, step=0.1, key="kextra_gas")
+    Ksum_g = sum(FITTINGS[n] * q for n, q in fit_qty_g.items()) + ksum_extra_g
     st.info(f"**Tổng Σξ = {Ksum_g:.2f}**")
 
     if st.button("▶ Tính toán", key="calc_gas", use_container_width=True, type="primary"):
